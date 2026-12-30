@@ -1,0 +1,150 @@
+\section{EdgeSketch: construction}
+
+\subsection{Setting}
+A stream of weighted edges $(u,v)$ with weights $w_{uv}>0$, in any order, possibly repeated.
+First we take the graph to be undirected. Write
+\[ \deg_i=\sum_{j\in N(i)}w_{ij}\quad\text{(total weight)},\qquad d_i=|N(i)|\quad\text{(number of neighbours)}. \]
+
+\textbf{Idea:} every node $i$ keeps a FastExpSketch of the \emph{set of edges at $i$}.
+
+\subsection{The data structure}
+For each node $i$ seen so far, two arrays of length $m$ and one number:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+$F_i=(F_{i,1},\dots,F_{i,m})$ & sampled edges (winners) & initially $(0,0)$\\
+$S_i=(S_{i,1},\dots,S_{i,m})$ & minima & initially $\infty$\\
+$\mathrm{MAX}_i$ & $\max_{1\le l\le m}S_{i,l}$ & initially $\infty$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{say}
+Attention: from now on $S$ holds the \emph{values} (it was $\M$ before), and $F$ the winners.
+\end{say}
+
+\subsection{The algorithm}
+When the edge $(u,v)$ arrives, create the missing sketches and call
+$\textsc{Update}(u,\cdot)$ and $\textsc{Update}(v,\cdot)$ with this edge.
+\begin{center}
+\fbox{\begin{minipage}{0.86\linewidth}
+\textsc{Update}(node $x$, edge $(u,v)$, weight $w$)\\[4pt]
+$a\leftarrow\min(u,v)$, \ $b\leftarrow\max(u,v)$; \quad seed the generator with $a\,\|\,b$\\
+$\mathrm{sum}\leftarrow0$; \quad $P\leftarrow(1,\dots,m)$\\
+\textbf{for} $k=1,\dots,m$:\\
+\hspace*{1.5em}$\mathrm{sum}\leftarrow\mathrm{sum}-\log h(a\,\|\,b\,\|\,k)\,/\,\big(w\,(m-k+1)\big)$\\
+\hspace*{1.5em}\textbf{if} $\mathrm{sum}\ge\mathrm{MAX}_x$: \textbf{break}\\
+\hspace*{1.5em}$r\leftarrow$ random in $\{k,\dots,m\}$; swap $P[k],P[r]$; $l\leftarrow P[k]$\\
+\hspace*{1.5em}\textbf{if} $\mathrm{sum}<S_{x,l}$: \quad $S_{x,l}\leftarrow\mathrm{sum}$, \quad
+      $F_{x,l}\leftarrow(a,b)$\\
+\textbf{if} a position equal to $\mathrm{MAX}_x$ got smaller:
+      $\mathrm{MAX}_x\leftarrow\max_{1\le l\le m}S_{x,l}$
+\end{minipage}}
+\end{center}
+Compared with FastExpSketch there are only two changes:
+\begin{enumerate}
+\item The randomness comes from \textbf{both endpoints, in a fixed order}. So one edge produces the
+      same values at the same positions in $S_u$ and in $S_v$.
+\item Together with a minimum we store the \textbf{edge} that achieved it.
+\end{enumerate}
+
+\subsection{What the sketch of a node contains}
+From Sections 1 and 2, with the elements being the edges at $i$: for $1\le l\le m$,
+\[ \boxed{S_{i,l}\sim\Exp(\deg_i)},\qquad
+   \boxed{\Prob\big[F_{i,l}=(i,j)\big]=\frac{w_{ij}}{\deg_i}},\quad j\in N(i), \]
+(the edge is stored as $(\min,\max)$). The positions are independent, $F_{i,l}$ is independent of
+$S_{i,l}$, and repeated edges change nothing.
+
+\textbf{Two adjacent nodes} $u,v$ share exactly one element, the edge between them. By the merging
+property (the union is the position-wise minimum),
+\[ \Prob[S_{u,l}=S_{v,l}]=\frac{w_{uv}}{\deg_u+\deg_v-w_{uv}}. \]
+
+\subsection{Example, $m=4$}
+\begin{center}
+\begin{tikzpicture}[every node/.style={circle,draw,inner sep=2pt},
+                    lab/.style={draw=none,inner sep=1pt,font=\small}]
+\node (1) at (0,1.2) {1}; \node (2) at (0,0) {2}; \node (3) at (1.6,0.6) {3}; \node (4) at (3.4,0.6) {4};
+\draw (1)--node[lab,left]{1}(2); \draw (1)--node[lab,above]{1}(3);
+\draw (2)--node[lab,below]{1}(3); \draw (3)--node[lab,above]{2}(4);
+\end{tikzpicture}
+\end{center}
+Values each edge offers to the positions $l=1,\dots,4$ (made up, already divided by the weight).
+The stream is $12,\ 13,\ 23,\ 34$.
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+edge & $l=1$ & $l=2$ & $l=3$ & $l=4$\\
+\midrule
+12 & 0.50 & 0.20 & 0.90 & 0.70\\
+13 & 0.30 & 0.80 & 0.40 & 1.10\\
+23 & 0.90 & 0.60 & 0.10 & 0.50\\
+34 & 0.65 & 0.15 & 0.70 & 0.20\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{After the first three edges:}
+\[ S_3=(0.30,\;0.60,\;0.10,\;0.50),\quad F_3=(13,23,23,23),\quad \mathrm{MAX}_3=0.60. \]
+
+\textbf{Edge 34 arrives.} It generates its values in increasing order:
+\begin{center}
+\begin{tabular}{cccll}
+\toprule
+$k$ & sum & $l$ & node 3 ($\mathrm{MAX}_3=0.60$) & node 4 (new, $\mathrm{MAX}_4=\infty$)\\
+\midrule
+1 & 0.15 & 2 & $0.60\to0.15$, edge 34 & $\infty\to0.15$\\
+2 & 0.20 & 4 & $0.50\to0.20$, edge 34 & $\infty\to0.20$\\
+3 & 0.65 & 1 & \textbf{stop} & $\infty\to0.65$\\
+4 & 0.70 & 3 & -- & $\infty\to0.70$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Final sketches:}
+\begin{center}
+\begin{tabular}{cll}
+\toprule
+node & $S_i$ & $F_i$\\
+\midrule
+1 & $(0.30,\;0.20,\;0.40,\;0.70)$ & $(13,12,13,12)$\\
+2 & $(0.50,\;0.20,\;0.10,\;0.50)$ & $(12,12,23,23)$\\
+3 & $(0.30,\;0.15,\;0.10,\;0.20)$ & $(13,34,23,34)$\\
+4 & $(0.65,\;0.15,\;0.70,\;0.20)$ & $(34,34,34,34)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\emph{Check:} $\widehat{\deg}_3=\dfrac{m-1}{\sum_{l=1}^4S_{3,l}}=\dfrac{3}{0.75}=4$, and indeed
+$\deg_3=1+1+2=4$ (while $d_3=3$). Such an exact hit is luck.
+
+\begin{say}
+Point at position 1 of nodes 1 and 3: the same value and the same edge 13, as promised.
+\end{say}
+
+\subsection{Variants}
+\begin{itemize}
+\item \textbf{Directed edges} $(v,u)$: update only the sketch of $v$.
+\item \textbf{Parallel edges} (e.g.\ many transactions between two accounts): hash
+      $a\,\|\,b\,\|\,t\,\|\,k$ with a timestamp $t$, so each one is a separate element.
+\item \textbf{Self-loops} $(u,u)$ may be added, as in NodeSketch; they then count in $\deg_u$.
+\item \textbf{Hyperedges:} store and hash all endpoints.
+\item \textbf{Parallel construction:} sketch parts of the stream separately, then for each node and
+      position keep the smaller $S$ together with its $F$. This costs $O(m)$ per node.
+\end{itemize}
+\begin{say}
+For directed edges one should also skip the reordering to $(\min,\max)$, otherwise the direction
+is lost. The paper does not discuss this.
+\end{say}
+
+\subsection{Cost}
+\textbf{Time.} From Section 2, for equal weights and fixed $m$, node $i$ costs one check per edge
+($O(d_i)$) plus $O(\log d_i)$ comparisons.
+
+\textbf{Memory.} In 64-bit numbers: $S_i$ takes $m$, and $F_i$ takes $2m$, so
+\[ \text{EdgeSketch: } 3m|V|, \qquad \text{adjacency list (undirected, weighted): } |V|+4|E|. \]
+The sketch is smaller when $|E|>\frac{3m}{4}|V|$, that is, when the average number of neighbours
+exceeds $\frac{3m}{2}$.
+
+\emph{Example:} $|V|=10^6$, $m=100$: the sketch needs $2.4$~GB, however many edges arrive. With
+$|E|=10^9$ the adjacency list needs about $32$~GB.
+
+\begin{say}
+So EdgeSketch pays off for dense graphs and long streams. For sparse graphs it takes more
+memory than the graph itself.
+\end{say}

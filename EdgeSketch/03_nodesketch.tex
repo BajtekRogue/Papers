@@ -1,0 +1,98 @@
+\section{NodeSketch: what EdgeSketch borrows from it}
+(Yang, Rosso, Li, Cudr\'e-Mauroux, KDD 2019.)
+
+\subsection{Goal}
+Describe every node by a short vector of $m$ node identifiers (an \emph{embedding}), so that
+nodes with similar neighbourhoods get similar vectors.
+
+\subsection{Input: neighbourhoods with self-loops}
+Node $i$ is described by its row of the adjacency matrix \textbf{plus the identity}: the weights
+$w_{ij}$ for $j\in N[i]=N(i)\cup\{i\}$, with $w_{ii}=1$.
+
+\emph{Why the self-loop?} Take a graph with the single edge $1\!-\!2$. Without self-loops
+$N(1)=\{2\}$ and $N(2)=\{1\}$ have nothing in common, although the nodes are connected. With them
+$N[1]=N[2]=\{1,2\}$.
+
+\subsection{The sampling rule}
+Take $m$ hash functions $h_1,\dots,h_m$. For each node $i$ and $1\le l\le m$,
+\[ \boxed{S_{i,l}=\arg\min_{j\in N[i]}\frac{-\log h_l(j)}{w_{ij}}} \]
+It is the race of exponentials from Section~1.6, and we keep only the winner. Two properties:
+\begin{enumerate}
+\item \textbf{Weighted sample:} $\Prob[S_{i,l}=j]=w_{ij}\big/\sum_{k\in N[i]}w_{ik}$.
+\item \textbf{Consistency:} $h_l(j)$ depends on the neighbour $j$, \textbf{not on} $i$. So two
+      nodes that share neighbours tend to pick the same one.
+\end{enumerate}
+
+\textbf{For unit weights} and two nodes $a,b$: the values for $j\in N[a]\cup N[b]$ are i.i.d., so
+the smallest is at a uniformly random node of the union. We have $S_{a,l}=S_{b,l}$ exactly when
+that node lies in the intersection, hence
+\[ \Prob[S_{a,l}=S_{b,l}]=\frac{|N[a]\cap N[b]|}{|N[a]\cup N[b]|}. \]
+The fraction of positions $l\in\{1,\dots,m\}$ with $S_{a,l}=S_{b,l}$ estimates this.
+
+\begin{say}
+Careful with general weights: the KDD paper says the match probability equals the normalised
+min--max similarity. For this simple rule that is not exact. For weights $(1,1)$ and $(3,1)$ it
+gives $3/4$, while the normalised min--max similarity is $3/5$. Do not claim it on the board.
+\end{say}
+
+\subsection{Example, $m=4$}
+All weights are 1.
+\begin{center}
+\begin{tikzpicture}[every node/.style={circle,draw,inner sep=2pt}]
+\node (1) at (0,1) {1}; \node (2) at (0,0) {2}; \node (3) at (1.3,0.5) {3}; \node (4) at (2.8,0.5) {4};
+\draw (1)--(2)--(3)--(1); \draw (3)--(4);
+\end{tikzpicture}
+\end{center}
+\[ N[1]=N[2]=\{1,2,3\},\qquad N[3]=\{1,2,3,4\},\qquad N[4]=\{3,4\}. \]
+Made-up values of $-\log h_l(j)$, one row per \emph{neighbour} $j$:
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$j$ & $l=1$ & $l=2$ & $l=3$ & $l=4$\\
+\midrule
+1 & 0.9 & 0.2 & 1.5 & 0.7\\
+2 & 0.4 & 1.1 & 0.8 & 1.3\\
+3 & 1.2 & 0.6 & 0.3 & 0.9\\
+4 & 0.1 & 1.4 & 2.0 & 0.2\\
+\bottomrule
+\end{tabular}
+\end{center}
+For node $i$, look only at the rows in $N[i]$; in each column write the \emph{row number} of the
+smallest value. For node 4 (rows 3 and 4) this gives $(4,3,3,4)$. Altogether:
+\[ S_1=S_2=(2,1,3,1),\qquad S_3=(4,1,3,4),\qquad S_4=(4,3,3,4). \]
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+pair & $(1,2)$ & $(1,3)$ & $(3,4)$ & $(1,4)$\\
+\midrule
+estimate & 1 & $2/4$ & $3/4$ & $1/4$\\
+true value & 1 & $3/4$ & $2/4$ & $1/4$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{From NodeSketch to EdgeSketch}
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+ & ExpSketch & NodeSketch & EdgeSketch\\
+\midrule
+elements of node $i$ & any & neighbours $j$ & edges $(i,j)$\\
+hashed & element & neighbour $j$ & both endpoints of the edge\\
+kept & minimum & winner & minimum \textbf{and} winning edge\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item \textbf{Borrowed:} next to each position, remember \emph{who} won. This gives a weighted
+      sample of the edges at a node.
+\item \textbf{Added:} the minimum itself, so that total weights and set sizes can be estimated.
+\item \textbf{Changed:} the hash uses the edge, $h(i\,\|\,j\,\|\,k)$. An edge gets the same value
+      in the sketches of both its endpoints.
+\end{itemize}
+
+\begin{say}
+Because of this change, EdgeSketch samples of two nodes do not measure the similarity of their
+neighbourhoods as above: the only element they can share is the edge between them.
+NodeSketch also has a recursive step for neighbours of neighbours; EdgeSketch does not use it.
+\end{say}

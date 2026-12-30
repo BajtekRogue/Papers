@@ -1,0 +1,84 @@
+\section{Community detection and results}
+
+\subsection{The Louvain method}
+Start with every node in its own community. \textbf{Phase 1:} move single nodes to neighbouring
+communities while modularity increases. \textbf{Phase 2:} contract each community to one node and
+repeat.
+
+Adding a node $v\notin C$ to community $C$ changes modularity by
+\[ \Delta(C,v)=\frac{4\,e(V)\,\deg_{v|C}-2\,\mathrm{vol}(C)\,\deg_v-\deg_v^2}{4\,e(V)^2},
+   \qquad \deg_{v|C}=\sum_{u\in C}w_{uv}. \]
+\textbf{On the sketch:}
+\begin{itemize}
+\item \emph{Which communities to try:} those of the other ends of the edges in $F_v$.
+\item $\displaystyle\widehat{\deg}_{v|C}=\widehat{\deg}_v\cdot\frac1m\sum_{l=1}^m
+      \mathbf 1\big[F_{v,l}\text{ leads from }v\text{ into }C\big]$, unbiased for the same reason
+      as $\widehat e(C)$.
+\item Plug in $\widehat{\deg}_v$, $\widehat{\mathrm{vol}}(C)$ and $\widehat e(V)$. Products of
+      estimates give a bias of order $1/m$.
+\item Phase 2: the sketch of the new node is $(F_C,S_C)$.
+\end{itemize}
+
+\emph{Example:} $v=4$, $C=\{3\}$. All of $F_4$ lead into $C$, so
+$\widehat{\deg}_{4|C}=1.76$, and $\widehat\Delta\approx0.18$. The exact value is $\Delta=0.20$.
+
+\textbf{Selection bias.} If the same sketch is used to \emph{choose} $\mathcal P$ and to
+\emph{evaluate} it, the result can be too optimistic. Remedy: two independent sketches, or split
+the $m$ positions into two halves, choose on one, evaluate on the other, swap and average.
+
+\subsection{Results: synthetic graph}
+Stochastic block model: $10^5$ nodes, 10 blocks, edge probability $0.3$ inside a block and $0.03$
+between blocks, weights $\Exp(1)$; about $2.85\times10^8$ edges. True modularity $0.4263$.
+Adjacency list: $9.1$~GB, Louvain takes 1~h 56~min and finds $0.4263$.
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+$m$ & $\mathrm{mod}$ of sketch partition & $\widetilde{\mathrm{mod}}$ & size (MB) & time (min)\\
+\midrule
+50 & 0.2097 & 0.2493 & 131 & 1.3\\
+100 & 0.4171 & 0.4335 & 251 & 7.9\\
+300 & 0.4263 & 0.4324 & 731 & 4.8\\
+1000 & 0.4263 & 0.4264 & 2411 & 17.0\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Message:} with $m=100$, 36 times less memory, about 15 times faster, nearly the true
+modularity. $m=50$ is too small.
+
+\textbf{Smaller graph} ($10^4$ nodes, $4.7\times10^6$ edges, 50 runs per $m$):
+\begin{itemize}
+\item From $m\approx80$ on, the sketch partition is as good as the adjacency-list one.
+\item The spread of $\widetilde{\mathrm{mod}}$ shrinks like $1/\sqrt m$ (roughly $0.24/\sqrt m$).
+\item Edges arriving in batches, $m=100$: after about 12 batches the three curves (adjacency
+      list, sketch, estimate) stay close.
+\end{itemize}
+
+\subsection{Results: Epinions (real data)}
+Item--item graphs; the weight is the number of users who rated both items. $\mathbb U_{\ge R}$
+keeps edges of weight at least $R$. All with $m=100$.
+\begin{center}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcc|cc|cc|ccc}
+\toprule
+ & & & \multicolumn{2}{c|}{memory (GB)} & \multicolumn{2}{c|}{Louvain (min)} &
+   \multicolumn{3}{c}{modularity}\\
+graph & $|V|$ & $|E|$ & AL & ES & AL & ES & AL & ES & est.\\
+\midrule
+$\mathbb U_{\ge30}$ & 69k & $5\cdot10^7$ & 1.8 & 0.17 & 3.1 & 0.5 & 0.476 & 0.481 & 0.455\\
+$\mathbb U_{\ge20}$ & 107k & $2\cdot10^8$ & 5.0 & 0.27 & 14.4 & 1.6 & 0.378 & 0.371 & 0.427\\
+$\mathbb U_{\ge10}$ & 208k & $6\cdot10^8$ & 19.8 & 0.52 & 112 & 3.0 & 0.324 & 0.317 & 0.324\\
+$\mathbb U_{\ge5}$ & 448k & $2\cdot10^9$ & 60.8 & 1.13 & 532 & 27 & 0.279 & 0.270 & 0.251\\
+$\mathbb U$ & 755k & $4\cdot10^{10}$ & 1169 & 1.81 & -- & 92 & -- & -- & 0.257\\
+\bottomrule
+\end{tabular}
+\end{center}
+(AL = adjacency list, ES = EdgeSketch. Building the sketch of $\mathbb U$ took 383 min, not
+included in the Louvain time.)
+
+\textbf{Message:} the full graph does not fit in memory as an adjacency list, but its sketch is
+1.81~GB. Where we can compare, the sketch partition is within $0.01$ of the baseline.
+
+\begin{say}
+The estimate is less accurate than the partition: on $\mathbb U_{\ge20}$ it is off by $0.056$.
+For the full graph there is no ground truth.
+\end{say}

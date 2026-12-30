@@ -1,0 +1,95 @@
+\section{Estimators: from degrees to modularity}
+We have, for each node $i$, the sketch $(F_i,S_i)$. The stream is no longer needed.
+The graph is undirected, without self-loops.
+
+\subsection{Node degrees}
+Since $S_{i,1},\dots,S_{i,m}$ are independent $\Exp(\deg_i)$, Section~1.5 gives
+\[ \boxed{\widehat{\deg}_i=\frac{m-1}{\sum_{l=1}^m S_{i,l}}},\qquad
+   \E\big[\widehat{\deg}_i\big]=\deg_i,\qquad
+   \Var\big[\widehat{\deg}_i\big]=\frac{\deg_i^2}{m-2}. \]
+
+\textbf{Volume} of a set of nodes $C$:
+$\mathrm{vol}(C)=\sum_{v\in C}\deg_v$, estimated by
+$\widehat{\mathrm{vol}}(C)=\sum_{v\in C}\widehat{\deg}_v$. It is unbiased. The terms may be
+dependent (shared edges), but the standard deviation of a sum is at most the sum of the standard
+deviations, so
+\[ \sqrt{\Var\big[\widehat{\mathrm{vol}}(C)\big]}\le\frac{\mathrm{vol}(C)}{\sqrt{m-2}}. \]
+The total edge weight is $e(V)=\mathrm{vol}(V)/2$.
+
+\emph{Example} (sketches from Section 4):
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+node & 1 & 2 & 3 & 4\\
+\midrule
+$\sum_{l=1}^4 S_{i,l}$ & 1.60 & 1.30 & 0.75 & 1.70\\
+$\widehat{\deg}_i=3/\sum$ & 1.88 & 2.31 & 4.00 & 1.76\\
+true $\deg_i$ & 2 & 2 & 4 & 2\\
+\bottomrule
+\end{tabular}
+\end{center}
+So $\widehat{\mathrm{vol}}(V)=9.95$ (true value 10).
+
+\subsection{The sketch of a set of nodes}
+For $1\le l\le m$ let
+\[ S_{C,l}=\min_{v\in C}S_{v,l},\qquad F_{C,l}=F_{v^*,l}\ \text{ where } v^*
+   \text{ attains this minimum}. \]
+This is the sketch of the set of all edges touching $C$. An edge inside $C$ is in two node
+sketches with the same value, so it is counted \textbf{once}. Define
+\begin{align*}
+w(C)&=\text{weight of edges with at least one end in }C,\\
+e(C)&=\text{weight of edges with both ends in }C.
+\end{align*}
+Note $w(C)=\mathrm{vol}(C)-e(C)$.
+
+\subsection{Internal edges}
+Write $e(C)=w(C)\cdot p(C)$, where $p(C)=e(C)/w(C)$, and estimate both factors.
+\begin{itemize}
+\item From the values: $\displaystyle\widehat w(C)=\frac{m-1}{\sum_{l=1}^m S_{C,l}}$.
+\item From the edges: each $F_{C,l}$ is an edge touching $C$, chosen with probability
+      proportional to its weight. So
+      $\displaystyle\widehat p(C)=\frac1m\sum_{l=1}^m I_l$, where $I_l=1$ if both ends of
+      $F_{C,l}$ are in $C$ and $I_l=0$ otherwise.
+\end{itemize}
+\[ \boxed{\widehat e(C)=\widehat w(C)\cdot\widehat p(C)} \]
+\textbf{Unbiased:} $\widehat w$ uses only the values and $\widehat p$ only the winners. By Fact 3
+(who wins is independent of the minimum) they are independent, so
+$\E[\widehat e(C)]=w(C)\,p(C)=e(C)$.
+
+\textbf{Variance:} for independent $X,Y$,
+$\Var[XY]=\Var X\,\Var Y+\Var X\,(\E Y)^2+\Var Y\,(\E X)^2$. With $w=w(C)$, $p=p(C)$, $m\ge3$:
+\[ \Var\big[\widehat e(C)\big]=\frac{p\,w^2\,(m+p-1)}{m\,(m-2)}\approx\frac{p\,w^2}{m}. \]
+
+\subsection{Modularity}
+For a partition $\mathcal P$ of the nodes into communities,
+\[ \mathrm{mod}(\mathcal P)=\sum_{C\in\mathcal P}\bigg(\frac{e(C)}{e(V)}
+   -\Big(\frac{\mathrm{vol}(C)}{\mathrm{vol}(V)}\Big)^2\bigg). \]
+\begin{say}
+Fraction of weight inside communities, minus what we would expect if edges were placed at random
+with the same degrees. Large means a clear community structure.
+\end{say}
+Replace every quantity by its estimate:
+\[ \boxed{\widetilde{\mathrm{mod}}(\mathcal P)=\sum_{C\in\mathcal P}\bigg(
+   \frac{\widehat e(C)}{\widehat e(V)}
+   -\Big(\frac{\widehat{\mathrm{vol}}(C)}{\widehat{\mathrm{vol}}(V)}\Big)^2\bigg)},
+   \qquad \widehat e(V)=\tfrac12\widehat{\mathrm{vol}}(V). \]
+Ratios and squares of unbiased estimators are not unbiased. For a fixed graph and partition, a
+second-order Taylor expansion (delta method) shows: bias $O(1/m)$, standard error $O(1/\sqrt m)$.
+
+\emph{Example:} $\mathcal P=\{\{1,2\},\{3,4\}\}$.
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+ & $C=\{1,2\}$ & $C=\{3,4\}$\\
+\midrule
+$S_C$ & $(0.30,0.20,0.10,0.50)$ & $(0.30,0.15,0.10,0.20)$\\
+$F_C$ & $(13,12,23,23)$ & $(13,34,23,34)$\\
+$\widehat w(C)$ \quad (true) & 2.73 \quad (3) & 4.00 \quad (4)\\
+$\widehat p(C)$ \quad (true) & $1/4$ \quad ($1/3$) & $2/4$ \quad ($1/2$)\\
+$\widehat e(C)$ \quad (true) & 0.68 \quad (1) & 2.00 \quad (2)\\
+$\widehat{\mathrm{vol}}(C)$ \quad (true) & 4.18 \quad (4) & 5.76 \quad (6)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\[ \widetilde{\mathrm{mod}}=\frac{0.68+2.00}{4.97}-\frac{4.18^2+5.76^2}{9.95^2}\approx0.03,
+   \qquad \mathrm{mod}=\frac35-\frac{4^2+6^2}{10^2}=0.08. \]

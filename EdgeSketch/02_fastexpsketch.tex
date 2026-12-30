@@ -1,0 +1,174 @@
+\section{FastExpSketch}
+
+\subsection{Observation}
+Let $\mathrm{MAX}=\max_{1\le k\le m}\M_k$. A value $E>\mathrm{MAX}$ cannot change any position
+of the sketch. So if we could generate the $m$ values of an element \emph{from the smallest to
+the largest}, we could stop at the first one above $\mathrm{MAX}$.
+
+For one element of weight $\lambda$, let $E_1,\dots,E_m$ be independent $\Exp(\lambda)$, and let
+\[ E_{(1)}<E_{(2)}<\dots<E_{(m)} \]
+be the same values sorted (the \emph{order statistics}).
+
+\subsection{Generating the values in increasing order}
+\begin{fact}[spacings]
+Set $E_{(0)}=0$ and $D_k=E_{(k)}-E_{(k-1)}$. Then $D_1,\dots,D_m$ are independent and
+\[ D_k\sim\Exp\big((m-k+1)\lambda\big),\qquad 1\le k\le m. \]
+\end{fact}
+\begin{proof}
+There are $m!$ orderings of $E_1,\dots,E_m$, all equally likely, so on the set
+$0<x_1<\dots<x_m$ the joint density of $(E_{(1)},\dots,E_{(m)})$ is
+\[ m!\prod_{k=1}^m\lambda e^{-\lambda x_k}=m!\,\lambda^m\exp\Big(-\lambda\sum_{k=1}^m x_k\Big). \]
+Change variables to $d_k=x_k-x_{k-1}$ (with $x_0=0$). The Jacobian equals $1$ and
+$x_k=\sum_{j=1}^k d_j$, so
+\[ \sum_{k=1}^m x_k=\sum_{k=1}^m\sum_{j=1}^k d_j=\sum_{j=1}^m(m-j+1)\,d_j. \]
+Since $m!=\prod_{j=1}^m(m-j+1)$, the density of $(D_1,\dots,D_m)$ is
+\[ \prod_{j=1}^m (m-j+1)\lambda\, e^{-(m-j+1)\lambda d_j},\qquad d_j>0. \]
+It is a product of exponential densities.
+\end{proof}
+
+\begin{say}
+Intuition: the first of $m$ clocks rings after $\Exp(m\lambda)$. By memorylessness the other
+$m-1$ start afresh, so the next gap is $\Exp((m-1)\lambda)$, and so on.
+\end{say}
+
+\textbf{Why divide by $m-k+1$?} The gap is the previous value's distance to the next one, and
+$m-k+1$ values are still above $E_{(k-1)}$. The gap is the \emph{smallest} of their remaining
+waiting times, so its rate is $(m-k+1)\lambda$, not $\lambda$ (Fact 2). For $m=4$ the rates of the
+gaps are $4\lambda,3\lambda,2\lambda,\lambda$.
+
+To generate it, take $X_k\sim\Exp(\lambda)$ and divide by $c=m-k+1$: for $t\ge0$,
+\[ \Prob[X_k/c>t]=\Prob[X_k>ct]=e^{-c\lambda t},\qquad\text{so } X_k/c\sim\Exp(c\lambda). \]
+Therefore $D_k$ has the same distribution as $X_k/(m-k+1)$, and
+\[ \boxed{E_{(k)}=E_{(k-1)}+\frac{X_k}{m-k+1}},\qquad
+   X_k=-\frac{\log h(i\,\|\,k)}{\lambda_i},\qquad 1\le k\le m. \]
+
+\subsection{Where to put them: random positions}
+Sorted values cannot go to positions $1,\dots,m$ in order: position 1 would always get the
+smallest one. We place them in a \emph{uniformly random order}: $E_{(k)}$ goes to position
+$\pi(k)$, where $\pi$ is a random permutation of $\{1,\dots,m\}$, independent of the values.
+
+\textbf{Why this is correct:} for i.i.d.\ continuous variables, the ordering of
+$E_1,\dots,E_m$ is a uniformly random permutation, independent of the sorted values. So
+``sorted values + random permutation'' has the same law as $(E_1,\dots,E_m)$.
+
+\textbf{Lazy Fisher--Yates shuffle.} We build $\pi$ one entry at a time, only as far as needed.
+Start with $P=(1,2,\dots,m)$. In step $k$:
+\[ r\leftarrow\text{uniform from }\{k,\dots,m\},\qquad \text{swap }P[k]\text{ and }P[r],\qquad
+   l\leftarrow P[k]. \]
+The positions $l$ obtained in different steps are all different.
+
+The generator of $r$ is \textbf{seeded with $i$}. So a repeated element gets the same values in
+the same positions as before, and therefore changes nothing.
+
+\subsection{The algorithm}
+\begin{center}
+\fbox{\begin{minipage}{0.82\linewidth}
+\textbf{Init:} $\M_k=\infty$ for $1\le k\le m$; \quad $\mathrm{MAX}=\infty$\\[4pt]
+\textbf{For each} $(i,\lambda_i)$ in the stream:\\
+\hspace*{1.5em}$\mathrm{sum}\leftarrow0$; \quad $P\leftarrow(1,\dots,m)$; \quad seed the generator with $i$\\
+\hspace*{1.5em}\textbf{for} $k=1,\dots,m$:\\
+\hspace*{3em}$\mathrm{sum}\leftarrow \mathrm{sum}-\log h(i\,\|\,k)\,/\,\big(\lambda_i(m-k+1)\big)$
+   \hfill ($=E_{(k)}$)\\
+\hspace*{3em}\textbf{if} $\mathrm{sum}>\mathrm{MAX}$: \textbf{break}\\
+\hspace*{3em}$r\leftarrow$ random in $\{k,\dots,m\}$; swap $P[k],P[r]$; $l\leftarrow P[k]$\\
+\hspace*{3em}$\M_l\leftarrow\min\{\M_l,\mathrm{sum}\}$\\
+\hspace*{1.5em}\textbf{if} a position that was equal to $\mathrm{MAX}$ got smaller:
+   $\mathrm{MAX}\leftarrow\max_{1\le k\le m}\M_k$
+\end{minipage}}
+\end{center}
+
+\textbf{Why stopping is safe:} the values only increase, so all the remaining ones are also
+above $\mathrm{MAX}$. The sketch is exactly the one we would get by generating all $m$ values.
+
+\begin{say}
+During one element, MAX may be out of date. It is then too large, which is safe: we only do a
+little extra work. To record winners, set $S_l\leftarrow i$ whenever $\M_l$ gets smaller.
+Everything from Section 1 still holds: $\M_k\sim\Exp(\Lambda)$ independent, same estimator.
+\end{say}
+
+\subsection{Example, $m=4$}
+The same stream $A,B,A,C$ with $\lambda_A=2$, $\lambda_B=1$, $\lambda_C=3$. The values $X_k$ and
+$r$ are made up (chosen so that the final sketch equals the one from Section 1).
+
+\textbf{First element $A$, in full.} $\mathrm{MAX}=\infty$, so nothing is skipped.
+\begin{center}
+\begin{tabular}{cccccccc}
+\toprule
+$k$ & $X_k$ & $X_k/(5-k)$ & sum & $r$ & $P$ after swap & $l$ & $\M_l$ becomes\\
+\midrule
+1 & 0.396 & 0.099 & 0.099 & 2 & $(2,1,3,4)$ & 2 & 0.099\\
+2 & 0.600 & 0.200 & 0.299 & 4 & $(2,4,3,1)$ & 4 & 0.299\\
+3 & 0.606 & 0.303 & 0.602 & 4 & $(2,4,1,3)$ & 1 & 0.602\\
+4 & 0.502 & 0.502 & 1.104 & 4 & $(2,4,1,3)$ & 3 & 1.104\\
+\bottomrule
+\end{tabular}
+\end{center}
+Now $\M=(0.602,\,0.099,\,1.104,\,0.299)$ and $\mathrm{MAX}=1.104$.
+
+\textbf{The whole stream.} Each entry is ``sum $\to$ position''.
+\begin{center}
+\begin{tabular}{lccccll}
+\toprule
+element & $k=1$ & $k=2$ & $k=3$ & $k=4$ & $\M$ afterwards & MAX\\
+\midrule
+$A$ & $0.099\to2$ & $0.299\to4$ & $0.602\to1$ & $1.104\to3$ & $(0.602,0.099,1.104,0.299)$ & 1.104\\
+$B$ & $0.301\to1$ & $0.494\to3$ & $1.609$ stop & --          & $(0.301,0.099,0.494,0.299)$ & 0.494\\
+$A$ & $0.099\to2$ & $0.299\to4$ & $0.602$ stop & --          & $(0.301,0.099,0.494,0.299)$ & 0.494\\
+$C$ & $0.035\to3$ & $0.266\to1$ & $0.323\to4$  & $1.170$ stop & $(0.266,0.099,0.035,0.299)$ & 0.299\\
+\bottomrule
+\end{tabular}
+\end{center}
+Winners: $S=(C,A,C,A)$, as before. Note that $C$ offers $0.323$ to position 4, which holds
+$0.299$, so nothing changes there.
+
+\subsection{How much do we save?}
+In the example we generated 14 values instead of 16. The saving grows with $m$ and with the
+length of the stream, because $\mathrm{MAX}$ becomes smaller and smaller.
+
+\textbf{Analysis} (Lemiesz, PVLDB 2023, Sec.~4). Take distinct elements and let $C_i$ be the number
+of values of element $i\ge2$ that are below $\mathrm{MAX}$, i.e.\ that reach the sketch. Let
+\[ \Lambda_{i-1}=\sum_{j=1}^{i-1}\lambda_j,\qquad r_i=\frac{\lambda_i}{\Lambda_{i-1}}. \]
+\begin{fact}
+$\displaystyle\E[C_i]=m\Big(1-\prod_{j=1}^m\frac{j}{j+r_i}\Big)$.
+\end{fact}
+\begin{proof}
+Counting sorted or unsorted values below $\mathrm{MAX}$ gives the same number, so
+$\E[C_i]=m\,\Prob[E<\mathrm{MAX}]$ with $E\sim\Exp(\lambda_i)$. Here
+$\mathrm{MAX}=\max_{1\le k\le m}\M_k$ with $\M_k\sim\Exp(\Lambda_{i-1})$ independent, so
+\[ \Prob[\mathrm{MAX}\le x]=\big(1-e^{-\Lambda_{i-1}x}\big)^m. \]
+Substitute $u=e^{-\lambda_i E}$, which is uniform on $(0,1)$:
+\[ \Prob[E\ge\mathrm{MAX}]=\int_0^1\big(1-u^{1/r_i}\big)^m du
+   =\prod_{j=1}^m\frac{j}{j+r_i}. \]
+(Beta integral.)
+\end{proof}
+
+\textbf{Equal weights:} $r_i=1/(i-1)$. Using $1-\prod_j(1-a_j)\le\sum_j a_j$ with
+$a_j=r_i/(j+r_i)\le r_i/j$,
+\[ \E[C_i]\le \frac{m H_m}{i-1},\qquad H_m=\sum_{j=1}^m\frac1j. \]
+The first element has $C_1=m$, so
+\[ \E\Big[\sum_{i=1}^n C_i\Big]\le m+mH_m H_{n-1}=O(\log n)\quad\text{for fixed } m. \]
+The total time is $O(n)$ for one check per element, plus $O(\log n)$ comparisons, instead of $mn$.
+For $m=100$ and $n=10^4$: about $1.5\times10^4$ values instead of $10^6$.
+
+\begin{say}
+Similar weights in any order behave like this. It is not true for every input: if each weight is
+as large as all the previous ones together, we are back to about $mn$.
+\end{say}
+
+% \textbf{In a graph.} The sketch of node $i$ receives the edges at $i$. Let $d_i$ be the
+% \textbf{number of distinct neighbours} of $i$ (a count, not the total weight). Put $n=d_i$:
+% \[ \text{cost of node } i \;=\; \underbrace{O(d_i)}_{\text{one check per edge}}
+%    \;+\; \underbrace{O(\log d_i)}_{\text{comparisons}}\qquad(\text{fixed } m). \]
+% Over all nodes, with $\bar d=\frac1{|V|}\sum_{i\in V}d_i$, Jensen's inequality gives
+% \[ \sum_{i\in V}\log d_i\le |V|\log\bar d. \]
+% (Assumptions: equal weights, no repeated edges, $d_i\ge1$.)
+
+% \begin{say}
+% The EdgeSketch paper states only the $O(\log d_i)$ comparisons; the checks come on top. It also
+% writes $\deg_i$ for the total \emph{weight} at node $i$, which is a different quantity.
+% \end{say}
+
+% \begin{say}
+% Every element still costs at least one hash, to find out that it can be skipped. The copy of
+% $P$ costs $m$ cheap writes, and can be avoided by undoing the swaps afterwards.
+% \end{say}

@@ -1,0 +1,37 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,parskip,tikz}
+\newcommand{\M}{\mathcal{M}}
+\newcommand{\Exp}{\mathrm{Exp}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\hL}{\hat{\Lambda}}
+\newtheorem{fact}{Fact}
+% remarks to be said aloud, not written on the board
+\newenvironment{say}{\begin{quote}\small\itshape Say: }{\end{quote}}
+
+\title{EdgeSketch from the basics\\ \large Lecture notes (90 minutes)}
+\author{Based on the paper by J.~Lemiesz, D.~Yang, P.~Cudr\'e-Mauroux}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent Plain text, formulas and tables go on the blackboard (shorten sentences as you write).
+Indented italic remarks are only to be said.
+
+\medskip
+\noindent\textbf{Plan:} ExpSketch (20 min), FastExpSketch (15), NodeSketch (5),
+EdgeSketch construction (15), toolbox (15), Louvain and experiments (15), questions (5).
+
+\input{01_expsketch.tex}
+\input{02_fastexpsketch.tex}
+\input{03_nodesketch.tex}
+\input{04_edgesketch.tex}
+\input{05_estimators.tex}
+\input{06_results.tex}
+
+\end{document}

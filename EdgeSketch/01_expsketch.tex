@@ -1,0 +1,169 @@
+\section{ExpSketch}
+
+\subsection{The problem}
+We see a stream of pairs $(i,\lambda_i)$, where $i$ is an identifier and $\lambda_i>0$ its weight.
+Elements may repeat, and an element always has the same weight. For example,
+\[ (A,2),\ (B,1),\ (A,2),\ (C,3). \]
+\textbf{Goal:} the total weight of the \emph{distinct} elements,
+\[ \Lambda=\sum_{i=1}^{n}\lambda_i \qquad (\text{here } \Lambda=2+1+3=6). \]
+We want one pass over the stream and memory of size $m\ll n$.
+
+\begin{say}
+A running sum counts $A$ twice. Remembering all elements seen so far costs memory linear in $n$.
+Later, $i$ will be an edge, $\lambda_i$ its weight, and $\Lambda$ the weighted degree of a node.
+\end{say}
+
+\textbf{Idea:} give each element a random number that depends only on its identifier, and keep
+the minimum. Seeing the element again changes nothing.
+
+\subsection{Two facts about the exponential distribution}
+Throughout, $\log$ is the natural logarithm.
+$X\sim\Exp(\lambda)$ means $\Prob[X>t]=e^{-\lambda t}$ for $t\ge0$. Then $\E[X]=1/\lambda$.
+
+\begin{fact}[generating it]
+If $U$ is uniform on $(0,1)$, then $X=-\log U/\lambda\sim\Exp(\lambda)$.
+\end{fact}
+\begin{proof}
+$\Prob[-\log U/\lambda>t]=\Prob[U<e^{-\lambda t}]=e^{-\lambda t}$.
+\end{proof}
+
+\begin{fact}[minimum]
+If $E_1,\dots,E_n$ are independent with $E_i\sim\Exp(\lambda_i)$, then $\min_{1\le i\le n}E_i\sim\Exp(\Lambda)$.
+\end{fact}
+\begin{proof}
+\[ \Prob\big[\min_{1\le i\le n}E_i>t\big]=\prod_{i=1}^n\Prob[E_i>t]=\prod_{i=1}^n e^{-\lambda_i t}=e^{-\Lambda t}. \]
+\end{proof}
+
+\begin{say}
+This is the whole trick: the number we want is the \emph{rate} of the minimum.
+\end{say}
+
+\subsection{The algorithm}
+Element $i$ must get the same random value every time, so we use a hash function $h$ with values
+in $(0,1]$, treated as independent uniform variables. One minimum is very noisy, so we keep $m$.
+
+\begin{center}
+\fbox{\begin{minipage}{0.7\linewidth}
+\textbf{Init:} $\M_1=\dots=\M_m=\infty$\\[2pt]
+\textbf{For each} $(i,\lambda_i)$ in the stream:\\
+\hspace*{1.5em}\textbf{for} $k=1,\dots,m$:\\
+\hspace*{3em}$E\leftarrow-\log h(i\,\|\,k)/\lambda_i$\\
+\hspace*{3em}$\M_k\leftarrow\min\{\M_k,E\}$
+\end{minipage}}
+\end{center}
+
+Here $i\,\|\,k$ is concatenation. At the end $\M_k=\min_{1\le i\le n}E_{i,k}\sim\Exp(\Lambda)$, and
+$\M_1,\dots,\M_m$ are independent. Repeats and the order of arrival do not matter.
+
+\subsection{Example, $m=4$}
+Stream $A,B,A,C$ with $\lambda_A=2$, $\lambda_B=1$, $\lambda_C=3$. The values $E_{i,k}$
+come from made-up hashes; the winner in each column is boxed.
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+ & $k=1$ & $k=2$ & $k=3$ & $k=4$\\
+\midrule
+$E_{A,k}$ & 0.602 & \fbox{0.099} & 1.104 & \fbox{0.299}\\
+$E_{B,k}$ & 0.301 & 1.609 & 0.494 & 2.408\\
+$E_{C,k}$ & \fbox{0.266} & 1.170 & \fbox{0.035} & 0.323\\
+\midrule
+$\M$ after $A$       & 0.602 & 0.099 & 1.104 & 0.299\\
+$\M$ after $B$       & 0.301 & 0.099 & 0.494 & 0.299\\
+$\M$ after $A$ again & 0.301 & 0.099 & 0.494 & 0.299\\
+$\M$ after $C$       & 0.266 & 0.099 & 0.035 & 0.299\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{say}
+On the board, keep one row for $\M$ and overwrite entries as elements arrive.
+\end{say}
+
+\subsection{The estimator}
+A sum of $m$ independent $\Exp(\Lambda)$ variables has the gamma distribution:
+\[ G_m=\sum_{k=1}^m\M_k\sim\Gamma(m,\Lambda),\qquad
+   f(x)=\frac{\Lambda^m x^{m-1}e^{-\Lambda x}}{(m-1)!},\quad x>0. \]
+We define
+\[ \boxed{\hL=\frac{m-1}{G_m}} \]
+In the example $G_4=0.266+0.099+0.035+0.299=0.699$, so $\hL=3/0.699\approx4.29$
+(the true value is 6; the error is large because $m$ is tiny).
+
+This estimator is unbiased, $\E[\hL]=\Lambda$ for $m\ge2$, and $\Var[\hL]=\Lambda^2/(m-2)$ for $m\ge3$.
+So the relative standard error is $1/\sqrt{m-2}$:
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+$m$ & 10 & 50 & 100 & 400 & 1000\\
+\midrule
+error & 35\% & 14\% & 10\% & 5\% & 3\%\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{say}
+The error depends on neither $n$ nor $\Lambda$. Halving it takes about 4 times more memory.
+\end{say}
+
+\subsection{Who wins? A weighted sample}
+Fix one position $k$ and drop the index $k$. We have independent variables
+$E_1,\dots,E_n$ with $E_j\sim\Exp(\lambda_j)$, one for each \emph{distinct} element. Let
+\[ M=\min_{1\le j\le n}E_j \qquad\text{(the value stored in the sketch)}, \]
+and let $I\in\{1,\dots,n\}$ be the index with $E_I=M$ (the \emph{winner}). The variables are
+continuous, so two of them are equal with probability $0$ and $I$ is well defined.
+
+\textbf{Question:} what is the joint distribution of $(I,M)$?
+
+\begin{fact}[winner and minimum]
+For every $i\in\{1,\dots,n\}$ and $t\ge0$,
+\[ \Prob[I=i,\ M>t]=\frac{\lambda_i}{\Lambda}\,e^{-\Lambda t},
+   \qquad \Lambda=\sum_{j=1}^n\lambda_j. \]
+\end{fact}
+\begin{proof}
+\textbf{Step 1: rewrite the event.} Element $i$ wins with a value above $t$ exactly when
+\[ E_i>t \quad\text{and}\quad E_j>E_i \ \text{ for all } j\in\{1,\dots,n\}\setminus\{i\}. \]
+
+\textbf{Step 2: condition on the value of $E_i$.} Suppose $E_i=s$. The other variables are
+independent of $E_i$ and of each other, so
+\[ \Prob\big[E_j>s \text{ for all } j\neq i\big]
+   =\prod_{\substack{1\le j\le n\\ j\ne i}}e^{-\lambda_j s}
+   =e^{-(\Lambda-\lambda_i)s}. \]
+
+\textbf{Step 3: integrate over $s>t$} against the density $\lambda_i e^{-\lambda_i s}$ of $E_i$:
+\[ \Prob[I=i,\ M>t]
+   =\int_t^\infty \lambda_i e^{-\lambda_i s}\cdot e^{-(\Lambda-\lambda_i)s}\,ds
+   =\lambda_i\int_t^\infty e^{-\Lambda s}\,ds
+   =\frac{\lambda_i}{\Lambda}\,e^{-\Lambda t}. \qedhere \]
+\end{proof}
+
+\textbf{What we read from this formula:}
+\begin{enumerate}
+\item \textbf{Who wins.} Put $t=0$. Since $M>0$ always,
+      \[ \Prob[I=i]=\frac{\lambda_i}{\Lambda}. \]
+      Heavier elements win more often, in proportion to their weight.
+\item \textbf{The minimum.} Sum over $i=1,\dots,n$:
+      \[ \Prob[M>t]=\sum_{i=1}^n\frac{\lambda_i}{\Lambda}\,e^{-\Lambda t}=e^{-\Lambda t}, \]
+      so $M\sim\Exp(\Lambda)$, as in Fact 2.
+\item \textbf{Independence.} Combining 1 and 2,
+      \[ \Prob[I=i,\ M>t]=\Prob[I=i]\cdot\Prob[M>t], \]
+      so $I$ and $M$ are independent: knowing how small the minimum is tells us nothing
+      about who achieved it.
+\end{enumerate}
+
+\textbf{In the sketch.} Keep a second array $S_1,\dots,S_m$ of identifiers. In the algorithm,
+\[ \text{if } E<\M_k:\qquad \M_k\leftarrow E,\quad S_k\leftarrow i. \]
+Different positions use independent hash values, so $S_1,\dots,S_m$ are $m$ independent draws
+(with replacement) from the distinct elements, each equal to $i$ with probability
+$\lambda_i/\Lambda$. Repeating an element in the stream does not change its chance.
+
+\emph{Example:} here $\Lambda=6$, so $A,B,C$ win with probabilities
+$\tfrac13,\tfrac16,\tfrac12$. In the table $S=(C,A,C,A)$. $B$ did not appear, which is not
+surprising with only $m=4$.
+
+\begin{say}
+Storing the winner next to the minimum is the heart of EdgeSketch. Go slowly here.
+\end{say}
+
+\subsection{The price: speed}
+Memory is only $m$ numbers, but \emph{every} arriving element costs $m$ hashes and $m$
+logarithms. For $2.85\times10^8$ edges and $m=100$, adding each edge at both endpoints, this is
+$5.7\times10^{10}$ exponential variables. Most of them are too large to change anything.
+
+\textbf{Next:} FastExpSketch generates the values from the smallest to the largest and stops early.
